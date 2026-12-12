@@ -1751,6 +1751,7 @@ http_cli_handle_read_err (http_cli_ctx * ctx, caddr_t parm, caddr_t ret, caddr_t
   const char *phase = ctx->hcctx_io_phase ? ctx->hcctx_io_phase : "unknown I/O phase";
   const char *url = ctx->hcctx_url ? ctx->hcctx_url : "(unknown endpoint)";
   int socket_error = 0;
+  int winsock_error = 0;
   int ssl_error = 0;
   unsigned long ssl_error_queue = 0;
   char ssl_error_text[256] = "none";
@@ -1759,6 +1760,9 @@ http_cli_handle_read_err (http_cli_ctx * ctx, caddr_t parm, caddr_t ret, caddr_t
   if (ses)
     {
       socket_error = ses->ses_errno;
+#ifdef WIN32
+      winsock_error = ses->ses_wsa_error;
+#endif
 #ifdef _SSL
       ssl_error = ses->ses_ssl_error;
       ssl_error_queue = ses->ses_ssl_error_queue;
@@ -1769,8 +1773,8 @@ http_cli_handle_read_err (http_cli_ctx * ctx, caddr_t parm, caddr_t ret, caddr_t
 
   dk_free_tree (ctx->hcctx_err);
   ctx->hcctx_err = srv_make_new_error ("HTCLI", "HC001",
-      "Read Error in HTTP Client during %s for %s (HTTP status %d; socket error %d; TLS error %d; OpenSSL error %s)",
-      phase, url, ctx->hcctx_respcode, socket_error, ssl_error, ssl_error_text);
+      "Read Error in HTTP Client during %s for %s (HTTP status %d; socket error %d; Winsock error %d; TLS error %d; OpenSSL error %s)",
+      phase, url, ctx->hcctx_respcode, socket_error, winsock_error, ssl_error, ssl_error_text);
   ctx->hcctx_state = HC_STATE_ERR_CLEANUP;
   return HC_RET_ERR_ABORT;
 }
