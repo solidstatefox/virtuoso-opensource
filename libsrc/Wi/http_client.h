@@ -149,6 +149,7 @@ typedef struct http_cli_proxy_s
 typedef struct http_cli_ctx_s
 {
   int               hcctx_state;
+  const char *      hcctx_io_phase; /* Current outbound HTTP I/O phase for diagnostics */
   uint32            hcctx_flags;
   int               hcctx_auth_type; /* 1 - DIGEST, 2 - BASIC */
   int               hcctx_nc;
