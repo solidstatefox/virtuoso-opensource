@@ -86,6 +86,9 @@ struct session_s
 #ifdef _SSL
   int 			ses_ssl_error;		/* Last SSL_get_error() result */
   unsigned long 		ses_ssl_error_queue;	/* Last OpenSSL error-queue entry */
+  int 			ses_ssl_want;		/* SSL operation wanted after last SSL_read */
+  int 			ses_ssl_pending;		/* Buffered application bytes after last SSL_read */
+  char 			ses_ssl_state[64];	/* OpenSSL state after last SSL_read */
 #endif
 
   /* Properties set by session_set_control() */
