@@ -382,6 +382,15 @@ service_read (dk_session_t * ses, char *buffer, int req_bytes, int need_all)
     {
       if (!ses->dks_is_read_select_ready && ses->dks_session && ses->dks_session->ses_class != SESCLASS_STRING)
 	{
+#ifdef _SSL
+	  /* Distinguish a socket-readiness timeout from a preceding SSL_read failure. */
+	  ses->dks_session->ses_ssl_error = 0;
+	  ses->dks_session->ses_ssl_error_queue = 0;
+#endif
+	  ses->dks_session->ses_errno = 0;
+#ifdef WIN32
+	  ses->dks_session->ses_wsa_error = 0;
+#endif
 	  tcpses_is_read_ready (ses->dks_session, &ses->dks_read_block_timeout);
 	  if (DKSESSTAT_ISSET (ses, SST_TIMED_OUT))
 	    rc = -1;
