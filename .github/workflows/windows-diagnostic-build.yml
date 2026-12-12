@@ -70,23 +70,22 @@ jobs:
             test -s "$file" || { echo "::error::Missing generated source: $file"; exit 1; }
           done
 
+      - name: Stage generated Windows build inputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p generated/libsrc/Wi generated/libsrc/Xml.new generated/libsrc/plugin
+          cp libsrc/Wi/*.c libsrc/Wi/*.h generated/libsrc/Wi/
+          cp libsrc/Xml.new/xhtml_ent.h generated/libsrc/Xml.new/
+          cp libsrc/plugin/export_gate_virtuoso.c libsrc/plugin/import_gate_virtuoso.c libsrc/plugin/import_gate_virtuoso.h generated/libsrc/plugin/
+          cp libsrc/plugin/export_plugin_msdtc.c libsrc/plugin/import_plugin_msdtc.c libsrc/plugin/import_plugin_msdtc.h generated/libsrc/plugin/
+          cp libsrc/plugin/export_plugin_lang25.c libsrc/plugin/import_plugin_lang25.c libsrc/plugin/import_plugin_lang25.h generated/libsrc/plugin/
+
       - name: Upload generated Windows build inputs
         uses: actions/upload-artifact@v4
         with:
           name: virtuoso-windows-generated-sources
-          path: |
-            libsrc/Wi/*.c
-            libsrc/Wi/*.h
-            libsrc/Xml.new/xhtml_ent.h
-            libsrc/plugin/export_gate_virtuoso.c
-            libsrc/plugin/import_gate_virtuoso.c
-            libsrc/plugin/import_gate_virtuoso.h
-            libsrc/plugin/export_plugin_msdtc.c
-            libsrc/plugin/import_plugin_msdtc.c
-            libsrc/plugin/import_plugin_msdtc.h
-            libsrc/plugin/export_plugin_lang25.c
-            libsrc/plugin/import_plugin_lang25.c
-            libsrc/plugin/import_plugin_lang25.h
+          path: generated/libsrc
           if-no-files-found: error
           retention-days: 1
 
@@ -102,7 +101,22 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: virtuoso-windows-generated-sources
-          path: libsrc
+          path: .
+
+      - name: Verify downloaded generated source paths
+        shell: pwsh
+        run: |
+          $required = @(
+            'libsrc\\Wi\\sparql_p.c',
+            'libsrc\\Wi\\sparql_p.h',
+            'libsrc\\Wi\\json_l.c',
+            'libsrc\\Wi\\git_head.c',
+            'libsrc\\Xml.new\\xhtml_ent.h',
+            'libsrc\\plugin\\import_gate_virtuoso.h'
+          )
+          foreach ($file in $required) {
+            if (-not (Test-Path $file)) { throw "Generated input was not restored at expected path: $file" }
+          }
 
       - name: Locate MSBuild
         uses: microsoft/setup-msbuild@v2
