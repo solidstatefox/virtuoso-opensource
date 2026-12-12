@@ -88,6 +88,9 @@ struct session_s
   unsigned long 		ses_ssl_error_queue;	/* Last OpenSSL error-queue entry */
   int 			ses_ssl_want;		/* SSL operation wanted after last SSL_read */
   int 			ses_ssl_pending;		/* Buffered application bytes after last SSL_read */
+  int 			ses_ssl_write_calls;	/* SSL_write calls for current HTTP request */
+  int64 			ses_ssl_bytes_written_total;	/* Total TLS bytes written for current HTTP request */
+  int 			ses_ssl_last_write;	/* Result of last SSL_write */
   char 			ses_ssl_state[64];	/* OpenSSL state after last SSL_read */
 #endif
 
