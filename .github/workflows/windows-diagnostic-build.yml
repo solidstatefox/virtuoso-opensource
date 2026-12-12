@@ -1,0 +1,75 @@
+name: Windows diagnostic server build
+
+on:
+  push:
+    branches:
+      - fix/federated-http-read-errors
+  pull_request:
+    branches:
+      - fix/federated-http-read-errors
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows-x64:
+    runs-on: windows-2022
+    timeout-minutes: 90
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Locate MSBuild
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Install static OpenSSL dependency
+        shell: pwsh
+        run: |
+          $vcpkg = $env:VCPKG_INSTALLATION_ROOT
+          if (-not $vcpkg) {
+            throw "VCPKG_INSTALLATION_ROOT is not set on this runner."
+          }
+          & "$vcpkg\vcpkg.exe" install openssl:x64-windows-static --disable-metrics
+          if ($LASTEXITCODE -ne 0) {
+            throw "vcpkg OpenSSL installation failed with exit code $LASTEXITCODE."
+          }
+
+          $installed = Join-Path $vcpkg "installed\x64-windows-static"
+          $sdk = Join-Path $env:GITHUB_WORKSPACE "SDK\x64\sslsdk"
+          New-Item -ItemType Directory -Force -Path (Join-Path $sdk "include"), (Join-Path $sdk "lib") | Out-Null
+          Copy-Item (Join-Path $installed "include\openssl") (Join-Path $sdk "include\openssl") -Recurse -Force
+          Copy-Item (Join-Path $installed "lib\libcrypto.lib") (Join-Path $sdk "lib\libcrypto_static.lib") -Force
+          Copy-Item (Join-Path $installed "lib\libssl.lib") (Join-Path $sdk "lib\libssl_static.lib") -Force
+
+          foreach ($required in @(
+            (Join-Path $sdk "include\openssl\ssl.h"),
+            (Join-Path $sdk "lib\libcrypto_static.lib"),
+            (Join-Path $sdk "lib\libssl_static.lib")
+          )) {
+            if (-not (Test-Path $required)) { throw "Required OpenSSL build input missing: $required" }
+          }
+
+      - name: Build Tidy static library
+        shell: pwsh
+        run: |
+          msbuild windows\tidy.vcxproj /m /v:minimal /p:Configuration=Release /p:Platform=x64 /p:PlatformToolset=v143
+          if ($LASTEXITCODE -ne 0) { throw "Tidy build failed with exit code $LASTEXITCODE." }
+
+      - name: Build Virtuoso server
+        shell: pwsh
+        run: |
+          msbuild windows\virtuoso_odbc_t.vcxproj /m /v:minimal /p:Configuration=Release /p:Platform=x64 /p:PlatformToolset=v143
+          if ($LASTEXITCODE -ne 0) { throw "Virtuoso server build failed with exit code $LASTEXITCODE." }
+          $exe = Join-Path $env:GITHUB_WORKSPACE "windows\x64\Release\virtuoso-t.exe"
+          if (-not (Test-Path $exe)) { throw "Build completed without producing $exe" }
+          Get-Item $exe | Format-List FullName,Length,LastWriteTime
+          Get-FileHash $exe -Algorithm SHA256
+
+      - name: Upload diagnostic server
+        uses: actions/upload-artifact@v4
+        with:
+          name: virtuoso-t-windows-x64-diagnostic
+          path: windows/x64/Release/virtuoso-t.exe
+          if-no-files-found: error
+          retention-days: 14
