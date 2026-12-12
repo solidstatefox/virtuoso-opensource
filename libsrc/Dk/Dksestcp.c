@@ -1132,6 +1132,7 @@ tcpses_read (session_t * ses, char *buffer, int n_bytes)
   /* Set the OK flag here,
      test_ functions clear it if something goes wrong */
   ses->ses_status = 0;
+  ses->ses_errno = 0;
   SESSTAT_SET (ses, SST_OK);
 
   if (ses->ses_reads)
@@ -1153,6 +1154,7 @@ tcpses_read (session_t * ses, char *buffer, int n_bytes)
 /*    printf ("read eno = %d\n", eno); */
 
       last_r_errno = eno;
+      ses->ses_errno = (n_in < 0) ? eno : 0;
       if (test_eintr (ses, n_in, eno) == SER_SUCC)
 	{
 	  /* Tested for possible EINTR caused by task switch signal etc. */
@@ -2569,11 +2571,19 @@ sslses_read (session_t * ses, char *buffer, int n_bytes)
       return 0;
     }
   ses->ses_status = 0;
+  ses->ses_errno = 0;
+  ses->ses_ssl_error = 0;
+  ses->ses_ssl_error_queue = 0;
   SESSTAT_SET (ses, SST_OK);
+  ERR_clear_error ();
   n_in = SSL_read ((SSL *) (ses->ses_device->dev_connection->ssl), buffer, n_bytes);
   if (n_in <= 0)
     {
       int error_code = SSL_get_error ((SSL *) (ses->ses_device->dev_connection->ssl), n_in);
+      ses->ses_ssl_error = error_code;
+      ses->ses_ssl_error_queue = ERR_peek_last_error ();
+      if (SSL_ERROR_SYSCALL == error_code)
+        ses->ses_errno = errno;
       if (SSL_ERROR_WANT_READ == error_code || SSL_ERROR_WANT_WRITE == error_code)
 	{
 	  SESSTAT_CLR (ses, SST_OK);
