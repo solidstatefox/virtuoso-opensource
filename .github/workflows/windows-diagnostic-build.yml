@@ -136,10 +136,9 @@ jobs:
         shell: pwsh
         run: |
           $msysRoot = Join-Path $env:SystemDrive 'msys64'
-          foreach ($directory in @((Join-Path $msysRoot 'ucrt64/bin'), (Join-Path $msysRoot 'usr/bin'))) {
-            if (-not (Test-Path $directory)) { throw "MSYS2 tool directory not found: $directory" }
-            Add-Content -Path $env:GITHUB_PATH -Value $directory
-          }
+          $directory = Join-Path $msysRoot 'usr/bin'
+          if (-not (Test-Path $directory)) { throw "MSYS2 tool directory not found: $directory" }
+          Add-Content -Path $env:GITHUB_PATH -Value $directory
 
       - name: Verify source-generation tools
         shell: pwsh
