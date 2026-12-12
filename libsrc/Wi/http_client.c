@@ -934,6 +934,7 @@ int ssl_client_use_db_key (SSL * ssl, char *key, char *ca, caddr_t * err_ret)
 HC_RET
 http_cli_connect (http_cli_ctx * ctx)
 {
+  ctx->hcctx_io_phase = "connect or TLS handshake";
   http_cli_hook_dispatch (ctx, HC_HTTP_CONN_PRE);
   if (ctx->hcctx_http_out) /* if client do a retry the previous connection must be shut down */
     {
@@ -1231,6 +1232,8 @@ http_cli_send_req (http_cli_ctx * ctx)
 {
   char req_tmp[256];
 
+  ctx->hcctx_io_phase = "write request";
+
   http_cli_hook_dispatch (ctx, HC_HTTP_REQ_PRE);
 
   CATCH_WRITE_FAIL (ctx->hcctx_http_out)
@@ -1272,6 +1275,7 @@ http_cli_send_req (http_cli_ctx * ctx)
 HC_RET
 http_cli_read_resp (http_cli_ctx *ctx)
 {
+  ctx->hcctx_io_phase = "read response status line";
   if (F_ISSET (ctx, HC_F_REPLY_READ)) return (HC_RET_OK);
 
   CATCH_READ_FAIL (ctx->hcctx_http_out)
@@ -1388,6 +1392,7 @@ http_cli_read_resp_hdrs (http_cli_ctx * ctx)
   int resp_hdr_tmp_fill;
   int num_chars;
 
+  ctx->hcctx_io_phase = "read response headers";
   if (F_ISSET (ctx, HC_F_HDRS_READ)) return (HC_RET_OK);
 
   *resp_hdr_tmp = 0;
@@ -1624,6 +1629,7 @@ http_cli_read_resp_body (http_cli_ctx * ctx)
   dk_session_t * volatile content = NULL;
   int volatile signal_error = 1;
 
+  ctx->hcctx_io_phase = "read response body";
   if (F_ISSET (ctx, HC_F_BODY_READ)) return (HC_RET_OK);
   ctx->hcctx_state = HC_STATE_READ_RESP_BODY;
 
@@ -1736,8 +1742,19 @@ STANDARD_HANDLER (http_cli_handle_malfm_resp,
 		  "HTCLI", "Malformed HTTP response")
 STANDARD_HANDLER (http_cli_handle_write_err,
 		  "HTCLI", "Write Error in HTTP Client")
-STANDARD_HANDLER (http_cli_handle_read_err,
-		  "HTCLI", "Read Error in HTTP Client")
+int
+http_cli_handle_read_err (http_cli_ctx * ctx, caddr_t parm, caddr_t ret, caddr_t err)
+{
+  const char *phase = ctx->hcctx_io_phase ? ctx->hcctx_io_phase : "unknown I/O phase";
+  const char *url = ctx->hcctx_url ? ctx->hcctx_url : "(unknown endpoint)";
+
+  dk_free_tree (ctx->hcctx_err);
+  ctx->hcctx_err = srv_make_new_error ("HTCLI", "HC001",
+      "Read Error in HTTP Client during %s for %s (HTTP status %d)",
+      phase, url, ctx->hcctx_respcode);
+  ctx->hcctx_state = HC_STATE_ERR_CLEANUP;
+  return HC_RET_ERR_ABORT;
+}
 STANDARD_HANDLER (http_cli_handle_timeout,
 		  "HTCLI", "Timeout in HTTP Client")
 STANDARD_HANDLER (http_cli_handle_conn_err,
