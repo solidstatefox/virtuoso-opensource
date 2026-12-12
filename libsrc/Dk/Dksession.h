@@ -78,8 +78,12 @@ struct session_s
   int 			ses_bytes_written;	/* updated by write */
   int 			ses_status;		/* single bit SST_ flags */
   int 			ses_w_status;		/* single bit SST_ flags for write is ses_fduplex is set */
-  int 			ses_errno;
+  int 			ses_errno;		/* Last socket read error for this session */
   int 			ses_w_errno;
+#ifdef _SSL
+  int 			ses_ssl_error;		/* Last SSL_get_error() result */
+  unsigned long 		ses_ssl_error_queue;	/* Last OpenSSL error-queue entry */
+#endif
 
   /* Properties set by session_set_control() */
   control_t *		ses_control;
