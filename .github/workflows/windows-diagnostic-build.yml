@@ -121,6 +121,26 @@ jobs:
       - name: Locate MSBuild
         uses: microsoft/setup-msbuild@v2
 
+      - name: Install Unix source-generation tools
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            bison
+            flex
+            gawk
+            gperf
+
+      - name: Verify source-generation tools
+        shell: pwsh
+        run: |
+          foreach ($tool in @('bison', 'flex', 'gawk', 'gperf', 'sh', 'rm')) {
+            $command = Get-Command $tool -ErrorAction SilentlyContinue
+            if (-not $command) { throw "Required Windows build generator is not on PATH: $tool" }
+            Write-Host "$tool => $($command.Source)"
+          }
+
       - name: Install static OpenSSL dependency
         shell: pwsh
         run: |
