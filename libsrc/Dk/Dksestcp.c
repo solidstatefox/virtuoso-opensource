@@ -2635,6 +2635,10 @@ sslses_write (session_t * ses, char *buffer, int n_bytes)
   SESSTAT_W_SET (ses, SST_OK);
   SESSTAT_W_CLR (ses, SST_BLOCK_ON_WRITE);
   n_out = SSL_write ((SSL *) (ses->ses_device->dev_connection->ssl), buffer, n_bytes);
+  ses->ses_ssl_write_calls++;
+  ses->ses_ssl_last_write = n_out;
+  if (n_out > 0)
+    ses->ses_ssl_bytes_written_total += n_out;
   if (n_out <= 0)
     {
       int error_code = SSL_get_error ((SSL *) (ses->ses_device->dev_connection->ssl), n_out);
