@@ -68,6 +68,9 @@ int last_errno;
 #include "http_client.h"
 #include "http.h"
 #include "xmlenc.h"
+#ifdef _SSL
+#include <openssl/err.h>
+#endif
 
 #ifdef _SSL
 int ssl_client_use_pkcs12 (SSL *ssl, char *pkcs12file, char *passwd, char * ca);
@@ -1747,11 +1750,27 @@ http_cli_handle_read_err (http_cli_ctx * ctx, caddr_t parm, caddr_t ret, caddr_t
 {
   const char *phase = ctx->hcctx_io_phase ? ctx->hcctx_io_phase : "unknown I/O phase";
   const char *url = ctx->hcctx_url ? ctx->hcctx_url : "(unknown endpoint)";
+  int socket_error = 0;
+  int ssl_error = 0;
+  unsigned long ssl_error_queue = 0;
+  char ssl_error_text[256] = "none";
+  session_t *ses = (ctx->hcctx_http_out ? ctx->hcctx_http_out->dks_session : NULL);
+
+  if (ses)
+    {
+      socket_error = ses->ses_errno;
+#ifdef _SSL
+      ssl_error = ses->ses_ssl_error;
+      ssl_error_queue = ses->ses_ssl_error_queue;
+      if (ssl_error_queue)
+        ERR_error_string_n (ssl_error_queue, ssl_error_text, sizeof (ssl_error_text));
+#endif
+    }
 
   dk_free_tree (ctx->hcctx_err);
   ctx->hcctx_err = srv_make_new_error ("HTCLI", "HC001",
-      "Read Error in HTTP Client during %s for %s (HTTP status %d)",
-      phase, url, ctx->hcctx_respcode);
+      "Read Error in HTTP Client during %s for %s (HTTP status %d; socket error %d; TLS error %d; OpenSSL error %s)",
+      phase, url, ctx->hcctx_respcode, socket_error, ssl_error, ssl_error_text);
   ctx->hcctx_state = HC_STATE_ERR_CLEANUP;
   return HC_RET_ERR_ABORT;
 }
