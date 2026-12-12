@@ -13,12 +13,96 @@ permissions:
   contents: read
 
 jobs:
+  generate-sources:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Install source-generation dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential autoconf automake libtool flex bison gperf \
+            gawk m4 make libssl-dev libreadline-dev libbz2-dev liblzma-dev
+
+      - name: Bootstrap and configure
+        run: |
+          ./autogen.sh
+          ./configure \
+            --enable-maintainer-mode \
+            --prefix="$RUNNER_TEMP/virtuoso-install" \
+            --with-layout=openlink
+
+      - name: Generate sources
+        run: make -j2
+
+      - name: Verify Windows-required generated files
+        shell: bash
+        run: |
+          set -euo pipefail
+          required=(
+            libsrc/Wi/git_head.c
+            libsrc/Wi/json_l.c
+            libsrc/Wi/json_p.c
+            libsrc/Wi/json_p.h
+            libsrc/Wi/jsonld_p.c
+            libsrc/Wi/jsonld_p.h
+            libsrc/Wi/nquad_p.c
+            libsrc/Wi/nquad_p.h
+            libsrc/Wi/scn3.c
+            libsrc/Wi/scn3split.c
+            libsrc/Wi/sparql_l.c
+            libsrc/Wi/sparql_p.c
+            libsrc/Wi/sparql_p.h
+            libsrc/Wi/sql3.c
+            libsrc/Wi/turtle_l.c
+            libsrc/Wi/turtle_p.c
+            libsrc/Wi/turtle_p.h
+            libsrc/Wi/xpathp.c
+            libsrc/Wi/xpathp.h
+            libsrc/Wi/xpscn.c
+            libsrc/Xml.new/xhtml_ent.h
+            libsrc/plugin/import_gate_virtuoso.h
+          )
+          for file in "${required[@]}"; do
+            test -s "$file" || { echo "::error::Missing generated source: $file"; exit 1; }
+          done
+
+      - name: Upload generated Windows build inputs
+        uses: actions/upload-artifact@v4
+        with:
+          name: virtuoso-windows-generated-sources
+          path: |
+            libsrc/Wi/*.c
+            libsrc/Wi/*.h
+            libsrc/Xml.new/xhtml_ent.h
+            libsrc/plugin/export_gate_virtuoso.c
+            libsrc/plugin/import_gate_virtuoso.c
+            libsrc/plugin/import_gate_virtuoso.h
+            libsrc/plugin/export_plugin_msdtc.c
+            libsrc/plugin/import_plugin_msdtc.c
+            libsrc/plugin/import_plugin_msdtc.h
+            libsrc/plugin/export_plugin_lang25.c
+            libsrc/plugin/import_plugin_lang25.c
+            libsrc/plugin/import_plugin_lang25.h
+          if-no-files-found: error
+          retention-days: 1
+
   windows-x64:
+    needs: generate-sources
     runs-on: windows-2022
     timeout-minutes: 90
     steps:
       - name: Check out source
         uses: actions/checkout@v4
+
+      - name: Download generated source inputs
+        uses: actions/download-artifact@v4
+        with:
+          name: virtuoso-windows-generated-sources
+          path: .
 
       - name: Locate MSBuild
         uses: microsoft/setup-msbuild@v2
