@@ -2572,6 +2572,9 @@ sslses_read (session_t * ses, char *buffer, int n_bytes)
     }
   ses->ses_status = 0;
   ses->ses_errno = 0;
+#ifdef WIN32
+  ses->ses_wsa_error = 0;
+#endif
   ses->ses_ssl_error = 0;
   ses->ses_ssl_error_queue = 0;
   SESSTAT_SET (ses, SST_OK);
@@ -2579,6 +2582,10 @@ sslses_read (session_t * ses, char *buffer, int n_bytes)
   n_in = SSL_read ((SSL *) (ses->ses_device->dev_connection->ssl), buffer, n_bytes);
   if (n_in <= 0)
     {
+#ifdef WIN32
+      /* SSL_ERROR_SYSCALL uses the Winsock error, not the C runtime errno. */
+      ses->ses_wsa_error = WSAGetLastError ();
+#endif
       int error_code = SSL_get_error ((SSL *) (ses->ses_device->dev_connection->ssl), n_in);
       ses->ses_ssl_error = error_code;
       ses->ses_ssl_error_queue = ERR_peek_last_error ();
