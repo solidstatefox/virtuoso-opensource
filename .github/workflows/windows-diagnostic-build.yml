@@ -122,6 +122,7 @@ jobs:
         uses: microsoft/setup-msbuild@v2
 
       - name: Install Unix source-generation tools
+        id: msys2
         uses: msys2/setup-msys2@v2
         with:
           msystem: UCRT64
@@ -134,9 +135,10 @@ jobs:
 
       - name: Add MSYS2 tools to PATH
         shell: pwsh
+        env:
+          MSYS2_LOCATION: ${{ steps.msys2.outputs.msys2-location }}
         run: |
-          $msysRoot = Join-Path $env:SystemDrive 'msys64'
-          $directory = Join-Path $msysRoot 'usr/bin'
+          $directory = Join-Path $env:MSYS2_LOCATION 'usr/bin'
           if (-not (Test-Path $directory)) { throw "MSYS2 tool directory not found: $directory" }
           Add-Content -Path $env:GITHUB_PATH -Value $directory
 
