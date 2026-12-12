@@ -38,6 +38,13 @@ jobs:
       - name: Generate sources
         run: make -j2
 
+      - name: Generate Visual Studio XQuery scanner
+        shell: bash
+        run: |
+          set -euo pipefail
+          flex -i -o libsrc/Wi/xpscn_vsnet.c -Pxpyy libsrc/Wi/xpscn.l
+          test -s libsrc/Wi/xpscn_vsnet.c
+
       - name: Verify Windows-required generated files
         shell: bash
         run: |
@@ -63,6 +70,7 @@ jobs:
             libsrc/Wi/xpathp.c
             libsrc/Wi/xpathp.h
             libsrc/Wi/xpscn.c
+            libsrc/Wi/xpscn_vsnet.c
             libsrc/Xml.new/xhtml_ent.h
             libsrc/plugin/import_gate_virtuoso.h
           )
