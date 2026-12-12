@@ -2577,9 +2577,23 @@ sslses_read (session_t * ses, char *buffer, int n_bytes)
 #endif
   ses->ses_ssl_error = 0;
   ses->ses_ssl_error_queue = 0;
+  ses->ses_ssl_want = 0;
+  ses->ses_ssl_pending = 0;
+  ses->ses_ssl_state[0] = '\0';
   SESSTAT_SET (ses, SST_OK);
   ERR_clear_error ();
   n_in = SSL_read ((SSL *) (ses->ses_device->dev_connection->ssl), buffer, n_bytes);
+  {
+    SSL *ssl = (SSL *) (ses->ses_device->dev_connection->ssl);
+    const char *ssl_state = SSL_state_string_long (ssl);
+    ses->ses_ssl_want = SSL_want (ssl);
+    ses->ses_ssl_pending = SSL_pending (ssl);
+    if (ssl_state)
+      {
+        strncpy (ses->ses_ssl_state, ssl_state, sizeof (ses->ses_ssl_state) - 1);
+        ses->ses_ssl_state[sizeof (ses->ses_ssl_state) - 1] = '\0';
+      }
+  }
   if (n_in <= 0)
     {
       int error_code;
