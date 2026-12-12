@@ -80,6 +80,9 @@ struct session_s
   int 			ses_w_status;		/* single bit SST_ flags for write is ses_fduplex is set */
   int 			ses_errno;		/* Last socket read error for this session */
   int 			ses_w_errno;
+#ifdef WIN32
+  int 			ses_wsa_error;		/* Last Winsock error from an SSL socket operation */
+#endif
 #ifdef _SSL
   int 			ses_ssl_error;		/* Last SSL_get_error() result */
   unsigned long 		ses_ssl_error_queue;	/* Last OpenSSL error-queue entry */
