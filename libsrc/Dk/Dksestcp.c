@@ -2579,6 +2579,9 @@ sslses_read (session_t * ses, char *buffer, int n_bytes)
   ses->ses_ssl_error_queue = 0;
   ses->ses_ssl_want = 0;
   ses->ses_ssl_pending = 0;
+  ses->ses_ssl_shutdown = 0;
+  ses->ses_ssl_version[0] = '\0';
+  ses->ses_ssl_cipher[0] = '\0';
   ses->ses_ssl_state[0] = '\0';
   SESSTAT_SET (ses, SST_OK);
   ERR_clear_error ();
@@ -2586,12 +2589,25 @@ sslses_read (session_t * ses, char *buffer, int n_bytes)
   {
     SSL *ssl = (SSL *) (ses->ses_device->dev_connection->ssl);
     const char *ssl_state = SSL_state_string_long (ssl);
+    const char *ssl_version = SSL_get_version (ssl);
+    const char *ssl_cipher = SSL_get_cipher_name (ssl);
     ses->ses_ssl_want = SSL_want (ssl);
     ses->ses_ssl_pending = SSL_pending (ssl);
+    ses->ses_ssl_shutdown = SSL_get_shutdown (ssl);
     if (ssl_state)
       {
         strncpy (ses->ses_ssl_state, ssl_state, sizeof (ses->ses_ssl_state) - 1);
         ses->ses_ssl_state[sizeof (ses->ses_ssl_state) - 1] = '\0';
+      }
+    if (ssl_version)
+      {
+        strncpy (ses->ses_ssl_version, ssl_version, sizeof (ses->ses_ssl_version) - 1);
+        ses->ses_ssl_version[sizeof (ses->ses_ssl_version) - 1] = '\0';
+      }
+    if (ssl_cipher)
+      {
+        strncpy (ses->ses_ssl_cipher, ssl_cipher, sizeof (ses->ses_ssl_cipher) - 1);
+        ses->ses_ssl_cipher[sizeof (ses->ses_ssl_cipher) - 1] = '\0';
       }
   }
   if (n_in <= 0)
