@@ -1039,6 +1039,12 @@ http_cli_connect (http_cli_ctx * ctx)
 	   */
 	  ctx->hcctx_ssl_method = SSLv23_client_method();
 	  ctx->hcctx_ssl_ctx = SSL_CTX_new (ctx->hcctx_ssl_method);
+#ifdef SSL_OP_NO_TLSv1_3
+	  /* Diagnostic experiment: determine whether the peer's TLS 1.3 path
+	   * causes the response timeout. Keep this restriction local to the
+	   * outbound HTTP client context; inbound server TLS is unaffected. */
+	  SSL_CTX_set_options (ctx->hcctx_ssl_ctx, SSL_OP_NO_TLSv1_3);
+#endif
 	  ctx->hcctx_ssl = SSL_new (ctx->hcctx_ssl_ctx);
 	  if (ctx->hcctx_timeout > 0)
 	    to.to_sec = ctx->hcctx_timeout;
