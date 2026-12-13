@@ -1793,14 +1793,9 @@ http_cli_handle_read_err (http_cli_ctx * ctx, caddr_t parm, caddr_t ret, caddr_t
       ssl_write_calls = ses->ses_ssl_write_calls;
       ssl_bytes_written_total = ses->ses_ssl_bytes_written_total;
       ssl_last_write = ses->ses_ssl_last_write;
-      if (ses->ses_device && ses->ses_device->dev_connection && ses->ses_device->dev_connection->ssl)
-        {
-          SSL *ssl = (SSL *) ses->ses_device->dev_connection->ssl;
-          ssl_shutdown = SSL_get_shutdown (ssl);
-          ssl_version = SSL_get_version (ssl);
-          if (SSL_get_current_cipher (ssl))
-            ssl_cipher = SSL_get_cipher_name (ssl);
-        }
+      ssl_shutdown = ses->ses_ssl_shutdown;
+      ssl_version = ses->ses_ssl_version[0] ? ses->ses_ssl_version : "unknown";
+      ssl_cipher = ses->ses_ssl_cipher[0] ? ses->ses_ssl_cipher : "unknown";
       if (ssl_error_queue)
         ERR_error_string_n (ssl_error_queue, ssl_error_text, sizeof (ssl_error_text));
 #endif
