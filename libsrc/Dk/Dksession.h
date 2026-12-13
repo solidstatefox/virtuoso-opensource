@@ -91,6 +91,9 @@ struct session_s
   int 			ses_ssl_write_calls;	/* SSL_write calls for current HTTP request */
   int64 			ses_ssl_bytes_written_total;	/* Total TLS bytes written for current HTTP request */
   int 			ses_ssl_last_write;	/* Result of last SSL_write */
+  int 			ses_ssl_shutdown;	/* SSL_get_shutdown() after last SSL_read */
+  char 			ses_ssl_version[32];	/* TLS protocol version after last SSL_read */
+  char 			ses_ssl_cipher[128];	/* TLS cipher after last SSL_read */
   char 			ses_ssl_state[64];	/* OpenSSL state after last SSL_read */
 #endif
 
