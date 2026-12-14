@@ -1706,13 +1706,34 @@ tcpses_set_control (session_t * ses, int fieldtoset, char *p_value, int size)
 	}
 
       dbg_printf_2 (("Setting recv timeout to %ld.%ld.", timeout.to_sec, timeout.to_usec));
+#ifdef WIN32
+      {
+        uint64 timeout_ms_64 = ((uint64) timeout.to_sec * 1000) +
+            (timeout.to_usec > 0 ? (((uint64) timeout.to_usec + 999) / 1000) : 0);
+        DWORD timeout_ms;
+        if (timeout_ms_64 > 0xFFFFFFFFULL)
+          timeout_ms_64 = 0xFFFFFFFFULL;
+        timeout_ms = (DWORD) timeout_ms_64;
 #ifdef SO_RCVTIMEO
-      rc = setsockopt (s, SOL_SOCKET, SO_RCVTIMEO, (char *) &timeout, sizeof (timeout));
+        rc = setsockopt (s, SOL_SOCKET, SO_RCVTIMEO, (const char *) &timeout_ms, sizeof (timeout_ms));
+        if (SOCKET_ERROR == rc)
+          return (SER_SYSCALL);
 #endif
-      /* opt = timeout; */
-      dbg_printf_2 (("Setting send timeout to %ld.%ld.", timeout.to_sec, timeout.to_usec));
+        dbg_printf_2 (("Setting send timeout to %lu milliseconds.", (unsigned long) timeout_ms));
 #ifdef SO_SNDTIMEO
+        rc = setsockopt (s, SOL_SOCKET, SO_SNDTIMEO, (const char *) &timeout_ms, sizeof (timeout_ms));
+        if (SOCKET_ERROR == rc)
+          return (SER_SYSCALL);
+#endif
+      }
+#else
+      rc = setsockopt (s, SOL_SOCKET, SO_RCVTIMEO, (char *) &timeout, sizeof (timeout));
+      if (rc < 0)
+        return (SER_SYSCALL);
+      dbg_printf_2 (("Setting send timeout to %ld.%ld.", timeout.to_sec, timeout.to_usec));
       rc = setsockopt (s, SOL_SOCKET, SO_SNDTIMEO, (char *) &timeout, sizeof (timeout));
+      if (rc < 0)
+        return (SER_SYSCALL);
 #endif
       *(sescontrol->ctrl_timeout) = *(timeout_t *) p_value;
 #ifdef TCP_DEBUG

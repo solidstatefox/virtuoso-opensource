@@ -264,6 +264,12 @@ jobs:
           Resolve-DnsName vec.demo.openlinksw.com | Format-Table -AutoSize
           curl.exe --verbose --connect-timeout 15 --max-time 30 https://vec.demo.openlinksw.com/ -o (Join-Path $testDir "curl-body.txt") 2>&1 | Tee-Object -FilePath (Join-Path $testDir "curl.log")
           if ($LASTEXITCODE -ne 0) { Write-Warning "Runner curl preflight failed with exit code $LASTEXITCODE; continuing to capture Virtuoso failure." }
+          Write-Host "=== HTTP/1.1 and TLS 1.2 control request ==="
+          curl.exe --verbose --http1.1 --tlsv1.2 --tls-max 1.2 --connect-timeout 15 --max-time 30 https://vec.demo.openlinksw.com/ -o (Join-Path $testDir "curl-http11-tls12-body.txt") 2>&1 | Tee-Object -FilePath (Join-Path $testDir "curl-http11-tls12.log")
+          if ($LASTEXITCODE -ne 0) { Write-Warning "HTTP/1.1 TLS 1.2 curl control failed with exit code $LASTEXITCODE." }
+          Write-Host "=== HTTP/1.1 and TLS 1.3 control request ==="
+          curl.exe --verbose --http1.1 --tlsv1.3 --connect-timeout 15 --max-time 30 https://vec.demo.openlinksw.com/ -o (Join-Path $testDir "curl-http11-tls13-body.txt") 2>&1 | Tee-Object -FilePath (Join-Path $testDir "curl-http11-tls13.log")
+          if ($LASTEXITCODE -ne 0) { Write-Warning "HTTP/1.1 TLS 1.3 curl control failed with exit code $LASTEXITCODE." }
 
           Write-Host "=== Starting freshly built Virtuoso ==="
           $proc = Start-Process -FilePath $server -ArgumentList @("-f", "-c", $ini) -WorkingDirectory $bin -PassThru -RedirectStandardOutput $stdout -RedirectStandardError $stderr
