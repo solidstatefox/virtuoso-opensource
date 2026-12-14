@@ -266,7 +266,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { Write-Warning "Runner curl preflight failed with exit code $LASTEXITCODE; continuing to capture Virtuoso failure." }
 
           Write-Host "=== Starting freshly built Virtuoso ==="
-          $proc = Start-Process -FilePath $server -ArgumentList @("-c", $ini) -WorkingDirectory $bin -PassThru -RedirectStandardOutput $stdout -RedirectStandardError $stderr
+          $proc = Start-Process -FilePath $server -ArgumentList @("-f", "-c", $ini) -WorkingDirectory $bin -PassThru -RedirectStandardOutput $stdout -RedirectStandardError $stderr
           try {
             $ready = $false
             for ($i = 0; $i -lt 90; $i++) {
