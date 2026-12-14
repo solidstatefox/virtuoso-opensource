@@ -1727,13 +1727,14 @@ tcpses_set_control (session_t * ses, int fieldtoset, char *p_value, int size)
 #endif
       }
 #else
+#ifdef SO_RCVTIMEO
       rc = setsockopt (s, SOL_SOCKET, SO_RCVTIMEO, (char *) &timeout, sizeof (timeout));
-      if (rc < 0)
-        return (SER_SYSCALL);
+#endif
+      /* opt = timeout; */
       dbg_printf_2 (("Setting send timeout to %ld.%ld.", timeout.to_sec, timeout.to_usec));
+#ifdef SO_SNDTIMEO
       rc = setsockopt (s, SOL_SOCKET, SO_SNDTIMEO, (char *) &timeout, sizeof (timeout));
-      if (rc < 0)
-        return (SER_SYSCALL);
+#endif
 #endif
       *(sescontrol->ctrl_timeout) = *(timeout_t *) p_value;
 #ifdef TCP_DEBUG

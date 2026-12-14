@@ -287,7 +287,6 @@ jobs:
             $sqlText = @'
           select length (http_get ('https://vec.demo.openlinksw.com/')) as direct_https_body_length;
           SPARQL SELECT ?s WHERE { SERVICE <https://vec.demo.openlinksw.com/sparql> { ?s ?p ?o . } } LIMIT 1;
-          shutdown;
           '@
             Set-Content -Path $sql -Value $sqlText -Encoding ASCII
             Write-Host "=== Running direct HTTP client and federated SPARQL tests ==="
@@ -298,6 +297,7 @@ jobs:
             $text = ($output | Out-String)
             if ($text -match "HTCLI|HC001|\*\*\* Error|Error [A-Z]{2,}") { throw "Virtuoso reported an outbound HTTPS or federated SPARQL error; see isql-tests.log and server logs." }
             if ($text -notmatch "direct_https_body_length") { throw "Direct HTTPS SQL result was not present in client output." }
+            if ($text -notmatch "DefaultQuadMap") { throw "Federated SPARQL did not return the expected remote row." }
             Write-Host "Both outbound HTTPS and federated SPARQL SQL statements completed without a reported Virtuoso error."
           }
           finally {
