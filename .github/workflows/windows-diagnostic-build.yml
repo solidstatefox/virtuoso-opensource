@@ -202,6 +202,117 @@ jobs:
           Get-Item $exe | Format-List FullName,Length,LastWriteTime
           Get-FileHash $exe -Algorithm SHA256
 
+      - name: Build SQL command-line client
+        shell: pwsh
+        run: |
+          msbuild windows\\isql.vcxproj /m /v:minimal /p:Configuration=Release /p:Platform=x64 /p:PlatformToolset=v143
+          if ($LASTEXITCODE -ne 0) { throw "SQL client build failed with exit code $LASTEXITCODE." }
+          $client = Join-Path $env:GITHUB_WORKSPACE "windows\\x64\\Release\\isqlo.exe"
+          if (-not (Test-Path $client)) { throw "Build completed without producing $client" }
+          Get-FileHash $client -Algorithm SHA256
+
+      - name: Reproduce outbound HTTPS and federated SPARQL on Windows
+        shell: pwsh
+        timeout-minutes: 8
+        run: |
+          $ErrorActionPreference = "Stop"
+          $root = $env:GITHUB_WORKSPACE
+          $bin = Join-Path $root "windows\\x64\\Release"
+          $server = Join-Path $bin "virtuoso-t.exe"
+          $client = Join-Path $bin "isqlo.exe"
+          $testDir = Join-Path $env:RUNNER_TEMP "virtuoso-https-regression"
+          New-Item -ItemType Directory -Force -Path $testDir | Out-Null
+          $ini = Join-Path $testDir "virtuoso.ini"
+          $stdout = Join-Path $testDir "server.stdout.log"
+          $stderr = Join-Path $testDir "server.stderr.log"
+          $errorLog = Join-Path $testDir "virtuoso.log"
+          $db = Join-Path $testDir "virtuoso.db"
+          $trx = Join-Path $testDir "virtuoso.trx"
+          $tempDb = Join-Path $testDir "virtuoso-temp.db"
+          $tempTrx = Join-Path $testDir "virtuoso-temp.trx"
+          @"
+          [Database]
+          DatabaseFile = $db
+          TransactionFile = $trx
+          ErrorLogFile = $errorLog
+          ErrorLogLevel = 7
+          FileExtend = 200
+          Striping = 0
+          TempStorage = TempDatabase
+          [TempDatabase]
+          DatabaseFile = $tempDb
+          TransactionFile = $tempTrx
+          [Parameters]
+          ServerPort = 1111
+          ServerThreads = 20
+          NumberOfBuffers = 10000
+          MaxDirtyBuffers = 6000
+          MaxCheckpointRemap = 2000
+          DirsAllowed = $testDir
+          [HTTPServer]
+          ServerPort = 8890
+          ServerRoot = $testDir
+          MaxClientConnections = 10
+          [Client]
+          SQL_QUERY_TIMEOUT = 0
+          SQL_TXN_TIMEOUT = 0
+          [SPARQL]
+          MaxQueryExecutionTime = 90
+          "@ | Set-Content -Path $ini -Encoding ASCII
+
+          Write-Host "=== Windows runner network preflight ==="
+          Resolve-DnsName vec.demo.openlinksw.com | Format-Table -AutoSize
+          curl.exe --verbose --connect-timeout 15 --max-time 30 https://vec.demo.openlinksw.com/ -o (Join-Path $testDir "curl-body.txt") 2>&1 | Tee-Object -FilePath (Join-Path $testDir "curl.log")
+          if ($LASTEXITCODE -ne 0) { Write-Warning "Runner curl preflight failed with exit code $LASTEXITCODE; continuing to capture Virtuoso failure." }
+
+          Write-Host "=== Starting freshly built Virtuoso ==="
+          $proc = Start-Process -FilePath $server -ArgumentList @("-c", $ini) -WorkingDirectory $bin -PassThru -RedirectStandardOutput $stdout -RedirectStandardError $stderr
+          try {
+            $ready = $false
+            for ($i = 0; $i -lt 90; $i++) {
+              if ($proc.HasExited) { throw "Virtuoso exited during startup (exit $($proc.ExitCode))." }
+              $tcp = Test-NetConnection -ComputerName 127.0.0.1 -Port 1111 -WarningAction SilentlyContinue
+              if ($tcp.TcpTestSucceeded) { $ready = $true; break }
+              Start-Sleep -Seconds 2
+            }
+            if (-not $ready) { throw "Virtuoso did not open SQL port 1111 within 180 seconds." }
+
+            $sql = Join-Path $testDir "https-regression.sql"
+            @'
+          select length (http_get ('https://vec.demo.openlinksw.com/')) as direct_https_body_length;
+          SPARQL SELECT ?s WHERE { SERVICE <https://vec.demo.openlinksw.com/sparql> { ?s ?p ?o . } } LIMIT 1;
+          shutdown;
+          '@ | Set-Content -Path $sql -Encoding ASCII
+            Write-Host "=== Running direct HTTP client and federated SPARQL tests ==="
+            $output = Get-Content -Raw $sql | & $client "localhost:1111" dba dba 2>&1
+            $exitCode = $LASTEXITCODE
+            $output | Tee-Object -FilePath (Join-Path $testDir "isql-tests.log")
+            if ($exitCode -ne 0) { throw "isqlo exited with code $exitCode." }
+            $text = ($output | Out-String)
+            if ($text -match "HTCLI|HC001|\*\*\* Error|Error [A-Z]{2,}") { throw "Virtuoso reported an outbound HTTPS or federated SPARQL error; see isql-tests.log and server logs." }
+            if ($text -notmatch "direct_https_body_length") { throw "Direct HTTPS SQL result was not present in client output." }
+            Write-Host "Both outbound HTTPS and federated SPARQL SQL statements completed without a reported Virtuoso error."
+          }
+          finally {
+            if ($proc -and -not $proc.HasExited) { Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue }
+            Start-Sleep -Seconds 2
+            Write-Host "=== Virtuoso server error log ==="
+            if (Test-Path $errorLog) { Get-Content $errorLog -Tail 250 }
+            Write-Host "=== Virtuoso stdout/stderr ==="
+            if (Test-Path $stdout) { Get-Content $stdout -Tail 100 }
+            if (Test-Path $stderr) { Get-Content $stderr -Tail 100 }
+            Write-Host "=== Test directory === $testDir"
+          }
+
+      - name: Upload HTTPS regression diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: virtuoso-windows-https-regression-logs
+          path: ${{ runner.temp }}/virtuoso-https-regression
+          if-no-files-found: warn
+          retention-days: 14
+
       - name: Upload diagnostic server
         uses: actions/upload-artifact@v4
         with:
