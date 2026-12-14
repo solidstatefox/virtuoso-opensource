@@ -278,11 +278,12 @@ jobs:
             if (-not $ready) { throw "Virtuoso did not open SQL port 1111 within 180 seconds." }
 
             $sql = Join-Path $testDir "https-regression.sql"
-            @'
+            $sqlText = @'
           select length (http_get ('https://vec.demo.openlinksw.com/')) as direct_https_body_length;
           SPARQL SELECT ?s WHERE { SERVICE <https://vec.demo.openlinksw.com/sparql> { ?s ?p ?o . } } LIMIT 1;
           shutdown;
-          '@ | Set-Content -Path $sql -Encoding ASCII
+          '@
+            Set-Content -Path $sql -Value $sqlText -Encoding ASCII
             Write-Host "=== Running direct HTTP client and federated SPARQL tests ==="
             $output = Get-Content -Raw $sql | & $client "localhost:1111" dba dba 2>&1
             $exitCode = $LASTEXITCODE
