@@ -1759,8 +1759,59 @@ http_cli_read_resp_body (http_cli_ctx * ctx)
 
 STANDARD_HANDLER (http_cli_handle_malfm_resp,
 		  "HTCLI", "Malformed HTTP response")
-STANDARD_HANDLER (http_cli_handle_write_err,
-		  "HTCLI", "Write Error in HTTP Client")
+int
+http_cli_handle_write_err (http_cli_ctx * ctx, caddr_t parm, caddr_t ret, caddr_t err)
+{
+  const char *phase = ctx->hcctx_io_phase ? ctx->hcctx_io_phase : "unknown I/O phase";
+  const char *url = ctx->hcctx_url ? ctx->hcctx_url : "(unknown endpoint)";
+  int socket_error = 0;
+  int winsock_error = 0;
+  int ssl_error = 0;
+  int ssl_want = 0;
+  int ssl_pending = 0;
+  int ssl_write_calls = 0;
+  int64 ssl_bytes_written_total = 0;
+  int ssl_last_write = 0;
+  int ssl_shutdown = 0;
+  const char *ssl_version = "unknown";
+  const char *ssl_cipher = "unknown";
+  const char *ssl_state = "unknown";
+  unsigned long ssl_error_queue = 0;
+  char ssl_error_text[256] = "none";
+  session_t *ses = (ctx->hcctx_http_out ? ctx->hcctx_http_out->dks_session : NULL);
+
+  if (ses)
+    {
+      socket_error = ses->ses_w_errno;
+#ifdef WIN32
+      winsock_error = ses->ses_wsa_error;
+#endif
+#ifdef _SSL
+      ssl_error = ses->ses_ssl_error;
+      ssl_error_queue = ses->ses_ssl_error_queue;
+      ssl_want = ses->ses_ssl_want;
+      ssl_pending = ses->ses_ssl_pending;
+      ssl_state = ses->ses_ssl_state[0] ? ses->ses_ssl_state : "unknown";
+      ssl_write_calls = ses->ses_ssl_write_calls;
+      ssl_bytes_written_total = ses->ses_ssl_bytes_written_total;
+      ssl_last_write = ses->ses_ssl_last_write;
+      ssl_shutdown = ses->ses_ssl_shutdown;
+      ssl_version = ses->ses_ssl_version[0] ? ses->ses_ssl_version : "unknown";
+      ssl_cipher = ses->ses_ssl_cipher[0] ? ses->ses_ssl_cipher : "unknown";
+      if (ssl_error_queue)
+        ERR_error_string_n (ssl_error_queue, ssl_error_text, sizeof (ssl_error_text));
+#endif
+    }
+
+  dk_free_tree (ctx->hcctx_err);
+  ctx->hcctx_err = srv_make_new_error ("HTCLI", "HC001",
+      "Write Error in HTTP Client during %s for %s (request %s HTTP/%d.%d; TLS write calls %d; TLS bytes written %lld; TLS last write %d; TLS shutdown %d; TLS version %s; TLS cipher %s; socket error %d; Winsock error %d; TLS error %d; TLS state %s; TLS want %d; TLS pending %d; OpenSSL error %s)",
+      phase, url, http_cli_get_method_string (ctx), ctx->hcctx_http_maj, ctx->hcctx_http_min,
+      ssl_write_calls, (long long) ssl_bytes_written_total, ssl_last_write, ssl_shutdown, ssl_version, ssl_cipher,
+      socket_error, winsock_error, ssl_error, ssl_state, ssl_want, ssl_pending, ssl_error_text);
+  ctx->hcctx_state = HC_STATE_ERR_CLEANUP;
+  return HC_RET_ERR_ABORT;
+}
 int
 http_cli_handle_read_err (http_cli_ctx * ctx, caddr_t parm, caddr_t ret, caddr_t err)
 {
