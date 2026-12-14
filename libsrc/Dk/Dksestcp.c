@@ -2666,43 +2666,48 @@ sslses_write (session_t * ses, char *buffer, int n_bytes)
   n_out = SSL_write ((SSL *) (ses->ses_device->dev_connection->ssl), buffer, n_bytes);
   ses->ses_ssl_write_calls++;
   ses->ses_ssl_last_write = n_out;
-  if (n_out > 0)
-    ses->ses_ssl_bytes_written_total += n_out;
   {
-    SSL *ssl = (SSL *) (ses->ses_device->dev_connection->ssl);
-    const char *ssl_state = SSL_state_string_long (ssl);
-    const char *ssl_version = SSL_get_version (ssl);
-    const char *ssl_cipher = SSL_get_cipher_name (ssl);
-    ses->ses_ssl_want = SSL_want (ssl);
-    ses->ses_ssl_pending = SSL_pending (ssl);
-    ses->ses_ssl_shutdown = SSL_get_shutdown (ssl);
-    if (ssl_state)
+    int error_code = SSL_ERROR_NONE;
+    if (n_out <= 0)
       {
-        strncpy (ses->ses_ssl_state, ssl_state, sizeof (ses->ses_ssl_state) - 1);
-        ses->ses_ssl_state[sizeof (ses->ses_ssl_state) - 1] = '\0';
-      }
-    if (ssl_version)
-      {
-        strncpy (ses->ses_ssl_version, ssl_version, sizeof (ses->ses_ssl_version) - 1);
-        ses->ses_ssl_version[sizeof (ses->ses_ssl_version) - 1] = '\0';
-      }
-    if (ssl_cipher)
-      {
-        strncpy (ses->ses_ssl_cipher, ssl_cipher, sizeof (ses->ses_ssl_cipher) - 1);
-        ses->ses_ssl_cipher[sizeof (ses->ses_ssl_cipher) - 1] = '\0';
-      }
-  }
-  if (n_out <= 0)
-    {
-      int error_code;
 #ifdef WIN32
-      ses->ses_wsa_error = WSAGetLastError ();
+        ses->ses_wsa_error = WSAGetLastError ();
 #endif
-      error_code = SSL_get_error ((SSL *) (ses->ses_device->dev_connection->ssl), n_out);
-      ses->ses_ssl_error = error_code;
-      ses->ses_ssl_error_queue = ERR_peek_last_error ();
-      if (SSL_ERROR_SYSCALL == error_code)
-        ses->ses_w_errno = errno;
+        /* SSL_get_error must immediately follow the failed SSL operation. */
+        error_code = SSL_get_error ((SSL *) (ses->ses_device->dev_connection->ssl), n_out);
+        ses->ses_ssl_error = error_code;
+        ses->ses_ssl_error_queue = ERR_peek_last_error ();
+        if (SSL_ERROR_SYSCALL == error_code)
+          ses->ses_w_errno = errno;
+      }
+    if (n_out > 0)
+      ses->ses_ssl_bytes_written_total += n_out;
+    {
+      SSL *ssl = (SSL *) (ses->ses_device->dev_connection->ssl);
+      const char *ssl_state = SSL_state_string_long (ssl);
+      const char *ssl_version = SSL_get_version (ssl);
+      const char *ssl_cipher = SSL_get_cipher_name (ssl);
+      ses->ses_ssl_want = SSL_want (ssl);
+      ses->ses_ssl_pending = SSL_pending (ssl);
+      ses->ses_ssl_shutdown = SSL_get_shutdown (ssl);
+      if (ssl_state)
+        {
+          strncpy (ses->ses_ssl_state, ssl_state, sizeof (ses->ses_ssl_state) - 1);
+          ses->ses_ssl_state[sizeof (ses->ses_ssl_state) - 1] = '\0';
+        }
+      if (ssl_version)
+        {
+          strncpy (ses->ses_ssl_version, ssl_version, sizeof (ses->ses_ssl_version) - 1);
+          ses->ses_ssl_version[sizeof (ses->ses_ssl_version) - 1] = '\0';
+        }
+      if (ssl_cipher)
+        {
+          strncpy (ses->ses_ssl_cipher, ssl_cipher, sizeof (ses->ses_ssl_cipher) - 1);
+          ses->ses_ssl_cipher[sizeof (ses->ses_ssl_cipher) - 1] = '\0';
+        }
+    }
+    if (n_out <= 0)
+      {
       if (SSL_ERROR_WANT_READ == error_code || SSL_ERROR_WANT_WRITE == error_code)
 	{
 	  SESSTAT_W_CLR (ses, SST_OK);
@@ -2713,7 +2718,8 @@ sslses_write (session_t * ses, char *buffer, int n_bytes)
 	  SESSTAT_W_CLR (ses, SST_OK);
 	  SESSTAT_W_SET (ses, SST_BROKEN_CONNECTION);
 	}
-    }
+      }
+  }
   ses->ses_bytes_written = n_out;
   return (n_out);
 }
