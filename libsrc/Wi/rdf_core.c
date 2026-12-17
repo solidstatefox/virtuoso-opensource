@@ -2787,8 +2787,13 @@ again:
         goto again; /* see above */
       }
     default:
-      err_ret[0] = srv_make_new_error ("RDFXX", ".....",
-        "Bad argument to iri_to_id (), type %d", (unsigned int)orig_dtp );
+      if (DV_LONG_INT == orig_dtp)
+        err_ret[0] = srv_make_new_error ("RDFXX", ".....",
+          "Bad argument to iri_to_id (), type %d, value " BOXINT_FMT,
+          (unsigned int)orig_dtp, unbox (name));
+      else
+        err_ret[0] = srv_make_new_error ("RDFXX", ".....",
+          "Bad argument to iri_to_id (), type %d", (unsigned int)orig_dtp );
       goto return_error; /* see below */
     }
   if (1 == box_length (name))
